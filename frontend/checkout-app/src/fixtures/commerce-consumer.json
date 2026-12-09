@@ -1,0 +1,18 @@
+{
+  "cartFromAdjacentDiscovery": {
+    "version": 1, "origin": "discovery-1.1",
+    "lines": [{"productId":"PRD-005","quantity":1,"displayPrice":0.01}]
+  },
+  "product": {
+    "id": "PRD-005", "sku": "SKU-HOME-001", "name": "Ceramic Pour-Over Set",
+    "shortDescription": "Slow coffee at home", "description": "Hand drip pour-over kit with carafe and filters.",
+    "category": "HOME", "price": 49.99, "stockLevel": 2, "tags": ["coffee"], "status": "ACTIVE"
+  },
+  "order": {
+    "orderNumber": "ORD-790e038f-87c8-4602-8055-79d751854ae7",
+    "customerEmail": "demo+cart@example.com", "status": "PLACED", "subtotal": 41.5,
+    "createdAt": "2026-03-05T07:27:32.374112Z",
+    "lines": [{"productId":"PRD-005","productName":"Ceramic Pour-Over Set","quantity":1,"unitPrice":41.5,"futureTaxCode":"STANDARD"}],
+    "additionalMetadata": {}
+  }
+}

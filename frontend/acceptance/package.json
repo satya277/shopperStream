@@ -1,0 +1,5 @@
+{
+  "name": "shopstream-acceptance", "private": true, "type": "module",
+  "scripts": {"test":"playwright test", "quality":"node quality.mjs","demo":"node record.mjs"},
+  "devDependencies": {"@playwright/test":"1.56.1","ajv":"8.17.1","yaml":"2.8.2"}
+}

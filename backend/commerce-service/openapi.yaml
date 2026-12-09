@@ -1,0 +1,183 @@
+openapi: 3.0.3
+info:
+  title: ShopStream Commerce
+  description: Authoritative catalog, inventory and durable customer orders.
+  version: 1.0.0
+servers:
+  - url: /
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      description: Published products in ascending ID order. Includes sold-out items.
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: q, in: query, description: Literal case-insensitive substring in product name or tags, schema: {type: string, maxLength: 200}}
+        - {name: category, in: query, description: Case-insensitive exact match, schema: {type: string, maxLength: 64}}
+      responses:
+        '200':
+          description: A zero-based page (possibly empty)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /products/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getProduct
+      responses:
+        '200':
+          description: Current authoritative product
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Product'}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /orders:
+    post:
+      operationId: placeOrder
+      description: >
+        Aggregates duplicate IDs and calculates prices on the server. An identical key and
+        canonical cart (case-normalized email, same aggregate quantities) returns the original
+        order. A conflict or failed transaction consumes no stock or key.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[!-~]+$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlaceOrder'}
+      responses:
+        '201':
+          description: Newly committed order
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '200':
+          description: Replay; no new order or stock change
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409':
+          description: INSUFFICIENT_STOCK or IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+    get:
+      operationId: listCustomerOrders
+      parameters:
+        - {$ref: '#/components/parameters/Email'}
+      responses:
+        '200':
+          description: Newest first; unknown customer returns an empty list
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Order'}}
+        '400': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /orders/{orderNumber}:
+    parameters:
+      - {name: orderNumber, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getCustomerOrder
+      parameters:
+        - {$ref: '#/components/parameters/Email'}
+      responses:
+        '200':
+          description: Committed order with immutable price and name snapshots
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+components:
+  parameters:
+    Email:
+      name: customerEmail
+      in: query
+      required: true
+      schema: {type: string, format: email, maxLength: 254}
+  responses:
+    Error:
+      description: Client-safe error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string, example: INSUFFICIENT_STOCK}
+        message: {type: string}
+    Product:
+      type: object
+      required: [id, sku, name, shortDescription, description, category, price, stockLevel, tags, status]
+      properties:
+        id: {type: string, example: PRD-001}
+        sku: {type: string}
+        name: {type: string}
+        shortDescription: {type: string}
+        description: {type: string}
+        category: {type: string, enum: [ELECTRONICS, APPAREL, HOME, BEVERAGES, BEAUTY, DRINKWARE]}
+        price: {type: number, multipleOf: 0.01, minimum: 0}
+        stockLevel: {type: integer, format: int32, minimum: 0}
+        tags: {type: array, items: {type: string}}
+        status: {type: string, enum: [ACTIVE, OUT_OF_STOCK]}
+    ProductPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/Product'}}
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer, format: int64}
+    PlaceOrder:
+      type: object
+      additionalProperties: false
+      required: [customerEmail, lines]
+      properties:
+        customerEmail: {type: string, format: email, maxLength: 254}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [productId, quantity]
+            properties:
+              productId: {type: string, pattern: '^[A-Za-z0-9._-]{1,64}$'}
+              quantity: {type: integer, format: int32, minimum: 1, maximum: 2147483647}
+    Order:
+      type: object
+      required: [orderNumber, customerEmail, status, subtotal, createdAt, lines]
+      properties:
+        orderNumber: {type: string, example: ORD-100001}
+        customerEmail: {type: string, format: email}
+        status: {type: string, enum: [PLACED]}
+        subtotal: {type: number, multipleOf: 0.01, minimum: 0}
+        createdAt: {type: string, format: date-time}
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [productId, productName, quantity, unitPrice]
+            properties:
+              productId: {type: string}
+              productName: {type: string}
+              quantity: {type: integer, format: int32, minimum: 1}
+              unitPrice: {type: number, multipleOf: 0.01, minimum: 0}

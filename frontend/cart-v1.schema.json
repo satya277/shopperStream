@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "shopstream.cart.v1 (same-origin, same-tab sessionStorage)",
+  "type": "object", "required": ["version", "lines"],
+  "properties": {
+    "version": {"const": 1},
+    "lines": {"type": "array", "items": {
+      "type": "object", "required": ["productId", "quantity"],
+      "properties": {
+        "productId": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"},
+        "quantity": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+      }
+    }}
+  },
+  "description": "Readers ignore additive fields and aggregate duplicate IDs. Writers project only IDs and quantities. A new incompatible version requires a new key and migration. No price, customer identity or order token belongs here."
+}

@@ -1,0 +1,28 @@
+{
+  "query": "Gift for someone who runs",
+  "product": {
+    "id": "PRD-004", "sku": "SKU-APP-002", "name": "Running Shorts — Navy",
+    "shortDescription": "Lightweight training shorts", "description": "Training shorts for outdoor jogging.",
+    "category": "APPAREL", "price": 39.99, "stockLevel": 55, "tags": ["running", "athletic", "gift"],
+    "status": "ACTIVE", "futureField": "ignored"
+  },
+  "peer": {
+    "id": "PRD-008", "sku": "SKU-APP-003", "name": "Hoodie — Heather Grey",
+    "shortDescription": "Casual layer for cool runs", "description": "Mid-weight hoodie for post-workout warmth.",
+    "category": "APPAREL", "price": 54.99, "stockLevel": 30, "tags": ["apparel", "gift", "running"],
+    "status": "ACTIVE"
+  },
+  "search": {
+    "query": "Gift for someone who runs", "searchMode": "SEMANTIC",
+    "results": [{"productId":"PRD-004","name":"Running Shorts — Navy","score":0.86,"price":39.99,"category":"APPAREL","stockLevel":55}],
+    "nextResponseField": 1
+  },
+  "related": {
+    "type": "SIMILAR",
+    "results": [{"productId":"PRD-008","name":"Hoodie — Heather Grey","price":54.99,"category":"APPAREL","stockLevel":30,"reason":"Same category: apparel"}]
+  },
+  "cartFromAdjacentCheckout": {
+    "version": 1, "locale": "en-US",
+    "lines": [{"productId":"PRD-008","quantity":2,"addedBy":"checkout"}]
+  }
+}

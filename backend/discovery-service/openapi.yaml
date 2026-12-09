@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: ShopStream Discovery
+  version: 1.0.0
+paths:
+  /search/semantic:
+    post:
+      operationId: semanticSearch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: {type: string, minLength: 1, maxLength: 500, pattern: '\S'}
+                limit: {type: integer, minimum: 1, maximum: 50, default: 10}
+      responses:
+        '200':
+          description: >
+            Ranked by cosine similarity (only scores at or above 0.64 are returned), restricted to
+            any explicit product category in the query, or by lexical overlap if vectors are unavailable.
+            A semantic response may contain no results when
+            no catalog item meets the relevance cutoff. Scores are similarity values, not probabilities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [query, searchMode, results]
+                properties:
+                  query: {type: string}
+                  searchMode: {type: string, enum: [SEMANTIC, KEYWORD_FALLBACK]}
+                  results: {type: array, items: {$ref: '#/components/schemas/SearchHit'}}
+        '400': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /products/{id}/related:
+    get:
+      operationId: relatedProducts
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: type, in: query, schema: {type: string, default: SIMILAR, enum: [SIMILAR]}}
+      responses:
+        '200':
+          description: Up to six unique same-category products, excluding the source.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [type, results]
+                properties:
+                  type: {type: string, enum: [SIMILAR]}
+                  results: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/RelatedHit'}}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  schemas:
+    ProductSummary:
+      type: object
+      required: [productId, name, category, price, stockLevel]
+      properties:
+        productId: {type: string}
+        name: {type: string}
+        category: {type: string}
+        price: {type: number, minimum: 0}
+        stockLevel: {type: integer, minimum: 0}
+    SearchHit:
+      allOf:
+        - {$ref: '#/components/schemas/ProductSummary'}
+        - {type: object, required: [score], properties: {score: {type: number, description: Cosine similarity for semantic results (minimum 0.64) or lexical overlap for fallback; not a probability.}}}
+    RelatedHit:
+      allOf:
+        - {$ref: '#/components/schemas/ProductSummary'}
+        - {type: object, required: [reason], properties: {reason: {type: string}}}
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+  responses:
+    Error:
+      description: Machine-readable error with a shopper-safe message.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}

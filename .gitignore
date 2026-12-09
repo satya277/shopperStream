@@ -1,0 +1,20 @@
+.env
+.env.*
+!.env.example
+node_modules/
+**/node_modules/
+target/
+**/target/
+dist/
+**/dist/
+coverage/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+
+# Local Copilot/session state; keep repository-owned .github workflows and instructions.
+.copilot/
+**/.copilot/
+.copilot-state/
+*.copilot-session
