@@ -162,24 +162,27 @@ class DiscoveryTest {
         assertThat(response.searchMode()).isEqualTo(Search.Mode.SEMANTIC);
         assertThat(response.results()).extracting(Search.Result::productId).containsExactly(mug.id());
     }
-    @Test void genericCoffeeIntentCanReturnCoffeeEquipment() {
+    @Test void unclassifiedSemanticSearchKeepsLexicalMatchesAndDropsWeakUnrelatedNeighbors() {
         var pourOver = product("1","HOME","Ceramic Pour-Over Set",3);
-        var coffeeDrink = product("2","BEVERAGES","Sparkling Coffee Drink",3);
-        var products = List.of(pourOver,coffeeDrink);
+        var coffeeMug = product("2","DRINKWARE","Coffee Travel Mug",3);
+        var perfume = product("3","BEAUTY","Rose Eau de Parfum",3);
+        var products = List.of(pourOver,coffeeMug,perfume);
         var version = new SearchIndex.Version(Documents.from(products).revision(),"tag","digest");
         var vector = new float[]{1,0};
         when(catalog.list("")).thenReturn(products);
         when(gateway.model()).thenReturn("tag");
         when(gateway.digest()).thenReturn("digest");
-        when(gateway.query("morning coffee ritual")).thenReturn(vector);
+        when(gateway.query("coffee")).thenReturn(vector);
         when(index.active()).thenReturn(Optional.of(version));
-        when(index.nearest(version,vector,2)).thenReturn(List.of(
-                new SearchIndex.Hit(pourOver.id(),0.82), new SearchIndex.Hit(coffeeDrink.id(),0.75)));
+        when(index.nearest(version,vector,3)).thenReturn(List.of(
+                new SearchIndex.Hit(pourOver.id(),0.684), new SearchIndex.Hit(coffeeMug.id(),0.640381),
+                new SearchIndex.Hit(perfume.id(),0.640322)));
 
-        var response = search.execute("morning coffee ritual",2);
+        var response = search.execute("coffee",3);
 
         assertThat(response.searchMode()).isEqualTo(Search.Mode.SEMANTIC);
-        assertThat(response.results()).extracting(Search.Result::productId).containsExactly(pourOver.id(),coffeeDrink.id());
+        assertThat(response.results()).extracting(Search.Result::productId)
+                .containsExactly(pourOver.id(),coffeeMug.id());
     }
     @Test void semanticSearchReturnsNoMatchesRatherThanWeakNeighbors() {
         var p = product("1","HOME","Oak Frame",3);

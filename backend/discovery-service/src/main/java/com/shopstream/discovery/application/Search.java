@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 public record Search(Catalog catalog, SearchIndex index, EmbeddingGateway gateway) {
     static final double MIN_SEMANTIC_SCORE = 0.64;
+    static final double MAX_SEMANTIC_SCORE_GAP = 0.04;
     public enum Mode { SEMANTIC, KEYWORD_FALLBACK }
     public record Result(String productId, String name, double score, BigDecimal price, String category, int stockLevel) {}
     public record Response(String query, Mode searchMode, List<Result> results) {}
@@ -17,6 +18,8 @@ public record Search(Catalog catalog, SearchIndex index, EmbeddingGateway gatewa
         var corpus = Documents.from(products);
         var live = products.stream().filter(Catalog.Product::published)
                 .collect(Collectors.toMap(Catalog.Product::id, Function.identity()));
+        var documents = corpus.documents().stream()
+                .collect(Collectors.toMap(Documents.Document::id, Function.identity()));
         var categories = requestedCategories(query);
         try {
             var version = index.active().filter(v -> v.corpus().equals(corpus.revision()) && v.model().equals(gateway.model()));
@@ -24,7 +27,7 @@ public record Search(Catalog catalog, SearchIndex index, EmbeddingGateway gatewa
                 var hits = index.nearest(version.get(), gateway.query(query), Math.max(limit, products.size()));
                 // A concurrent version swap can invalidate this snapshot during the model call.
                 if (!hits.isEmpty()) {
-                    var relevant = hits.stream().filter(h -> h.score() >= MIN_SEMANTIC_SCORE).toList();
+                    var relevant = relevantSemanticHits(query, hits, live, documents, categories);
                     return response(query, Mode.SEMANTIC, relevant, live, categories, limit);
                 }
             }
@@ -43,6 +46,29 @@ public record Search(Catalog catalog, SearchIndex index, EmbeddingGateway gatewa
                     .limit(Math.max(limit, products.size())).toList();
         }
         return response(query, Mode.KEYWORD_FALLBACK, hits, live, categories, limit);
+    }
+
+    private static List<SearchIndex.Hit> relevantSemanticHits(String query, List<SearchIndex.Hit> hits,
+                                                               Map<String,Catalog.Product> live,
+                                                               Map<String,Documents.Document> documents,
+                                                               Set<String> categories) {
+        var candidates = hits.stream()
+                .filter(hit -> hit.score() >= MIN_SEMANTIC_SCORE)
+                .filter(hit -> {
+                    var product = live.get(hit.productId());
+                    return product != null && (categories.isEmpty() || categories.contains(product.category()));
+                }).toList();
+        if (candidates.isEmpty() || !categories.isEmpty())
+            return candidates;
+
+        var minimumRelativeScore = candidates.stream().mapToDouble(SearchIndex.Hit::score).max().orElseThrow()
+                - MAX_SEMANTIC_SCORE_GAP;
+        var queryTerms = Documents.terms(query);
+        return candidates.stream().filter(hit -> {
+            var document = documents.get(hit.productId());
+            return hit.score() >= minimumRelativeScore
+                    || document != null && !Collections.disjoint(queryTerms, document.terms());
+        }).toList();
     }
 
     private static Set<String> requestedCategories(String query) {

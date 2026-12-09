@@ -4,9 +4,10 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 export const base = process.env.SHOPSTREAM_URL || `http://127.0.0.1:${process.env.SHOPSTREAM_PORT || 8080}`;
 const cases = [
-  ['wireless listening for commuting',['PRD-001']],
-  ['gift for someone who runs',['PRD-004','PRD-008']],
-  ['morning coffee ritual',['PRD-005']]
+  {query:'wireless listening for commuting',expected:['PRD-001'],category:'ELECTRONICS'},
+  {query:'gift for someone who runs',expected:['PRD-004','PRD-008'],category:'APPAREL'},
+  {query:'morning coffee ritual',expected:['PRD-005'],category:'HOME'},
+  {query:'coffee',expected:['PRD-005','PRD-024'],excludeCategory:'BEAUTY'}
 ];
 const minimumSemanticScore = 0.64;
 export async function search(query,limit=3) {
@@ -26,7 +27,7 @@ export async function ready(timeout=300000) {
 }
 export async function quality() {
   const results=[];
-  for (const [query,expected] of cases) {
+  for (const {query,expected,category,excludeCategory} of cases) {
     const literal = await fetch(`${base}/api/products?${new URLSearchParams({q:query})}`).then(r=>r.json());
     const data = await search(query);
     const top3=data.results.map(x=>x.productId);
@@ -35,6 +36,10 @@ export async function quality() {
     assert.equal(data.searchMode,'SEMANTIC');
     assert.ok(data.results.every(item=>item.score>=minimumSemanticScore),`${query}: semantic results below relevance threshold`);
     assert.ok(top3.some(x=>expected.includes(x)),`${query}: ${top3}`);
+    if (category) assert.ok(data.results.every(item=>item.category===category),
+      `${query}: results must stay in the intended category ${category}`);
+    if (excludeCategory) assert.ok(data.results.every(item=>item.category!==excludeCategory),
+      `${query}: weak neighbors from ${excludeCategory} must be excluded`);
     for (let i=1;i<data.results.length;i++) assert.ok(data.results[i-1].score>=data.results[i].score);
     results.push(result);
   }

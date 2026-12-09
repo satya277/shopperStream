@@ -229,10 +229,11 @@ When semantic retrieval is available:
 1. The query is embedded with the query prefix.
 2. PostgreSQL ranks vectors by exact cosine similarity, using `1 - (embedding <=> query_vector)` and product ID as a deterministic tie-breaker.
 3. Hits below `0.64` are removed.
-4. Explicit category intent is applied.
-5. Current Commerce product fields are attached and the requested limit is applied.
+4. Explicit category intent is applied before relevance selection.
+5. For queries without explicit category intent, a result must be within `0.04` of the strongest eligible hit or share a query term with its product document. This removes weak semantic neighbors while retaining text-grounded matches.
+6. Current Commerce product fields are attached and the requested limit is applied.
 
-The `0.64` cutoff is a POC calibration for the pinned model and seed catalog. A score is a similarity value, not a probability or a guarantee of relevance. A healthy semantic search with no sufficiently relevant results returns `SEMANTIC` and an empty list; it does not replace the results with unrelated products.
+The `0.64` cutoff and `0.04` score band are POC calibrations for the pinned model and seed catalog. A score is a similarity value, not a probability or a guarantee of relevance. A healthy semantic search with no sufficiently relevant results returns `SEMANTIC` and an empty list; it does not replace the results with unrelated products.
 
 Intent filtering currently recognizes:
 
@@ -246,7 +247,7 @@ Intent filtering currently recognizes:
 | `drink`, `beverage`, `water`, `tea`, `juice`, `soda`, `kombucha` | `BEVERAGES` |
 | `perfume`, `fragrance`, `cologne` | `BEAUTY` |
 
-For example, “something to drink” is constrained to beverages, while “something to drink in” is constrained to drinkware. Generic “coffee” does not force a beverage category, allowing the Home pour-over equipment to match a coffee ritual query. Category rules apply to both semantic results and keyword fallback results.
+For example, “something to drink” is constrained to beverages, while “something to drink in” is constrained to drinkware. Generic “coffee” has no special category branch; text-grounded coffee products can survive even when their vector score is below the relative band, while weak unrelated neighbors are removed. Category rules apply to both semantic results and keyword fallback results.
 
 ### Keyword fallback
 
@@ -396,7 +397,7 @@ npm run quality
 npm test
 ```
 
-The real-model quality check requires semantic readiness and verifies representative search quality, category exclusion, the 0.64 minimum semantic score and same-category recommendations. The default Playwright run skips the provider-stop outage test. To include it on a disposable local Compose stack, set `CHECK_COMPOSE=1` before `npm test`; the test stops Ollama temporarily and restores it in a `finally` block. Acceptance tests create demo orders and consume seeded stock.
+The real-model quality check requires semantic readiness and verifies representative search quality across all six categories, category exclusion, the minimum semantic score, weak-neighbor rejection, and same-category recommendations. The default Playwright run skips the provider-stop outage test. To include it on a disposable local Compose stack, set `CHECK_COMPOSE=1` before `npm test`; the test stops Ollama temporarily and restores it in a `finally` block. Acceptance tests create demo orders and consume seeded stock.
 
 The GitHub workflow independently verifies both backend modules, both frontend builds/lints/tests, gateway/cart tests, full-stack Playwright acceptance and independent-release behavior.
 
@@ -416,6 +417,7 @@ The live quality set is a small POC evaluation, not a universal relevance or fai
 | `wireless listening for commuting` | `PRD-001` |
 | `gift for someone who runs` | `PRD-004` / running apparel |
 | `morning coffee ritual` | `PRD-005` |
+| `coffee` | `PRD-005` and text-grounded coffee matches; weak unrelated neighbors excluded |
 | `something to drink` | `BEVERAGES` |
 | `something to drink in` | `DRINKWARE` |
 | `perfume` | `BEAUTY` fragrances |

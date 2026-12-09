@@ -1,0 +1,277 @@
+SHOPSTREAM STORE BRIEF
+REQUIREMENTS, PROBLEMS, AND IMPLEMENTED SOLUTIONS
+
+Source reviewed:
+shopstream-store-brief 1 (1) (1).html
+
+Audit date: 2026-12-09
+
+PURPOSE AND STATUS KEY
+
+This report maps the requirements and problems stated in the attached
+ShopStream Store brief to the current project implementation.
+
+IMPLEMENTED means the requirement is present in the code and/or verified
+behavior.
+PARTIAL means some of the requested behavior is present, but not all of it
+or a related delivery condition is unverified.
+NOT IMPLEMENTED means the feature is not in the current application.
+OPTIONAL means the brief labels the feature as a bonus or good-to-have, not a
+base-pass requirement.
+
+SUMMARY
+
+The core storefront journey is implemented: browse/search, open product
+details, view related products, add to cart, place an order, and look up the
+order. Commerce owns current prices, stock, and orders. Discovery provides
+semantic retrieval, category intent, and a clearly marked keyword fallback.
+
+The main deliberate limitation is that the related-products strategy is
+SIMILAR only; cross-category COMPLEMENT recommendations are not implemented.
+Optional weighted hybrid scoring and shopping-assistant chat are also not
+implemented. The recorded cold-start setup exceeded the brief's five-minute
+target, and the actual public repository contents and demo video are not
+confirmed by the available project evidence.
+
+T-1. CATALOG, ORDERS, AND API
+
+Problem/requirement:
+The brief calls for a usable product catalog, product details, product and
+order records, paginated/catalog filters, and APIs to search, retrieve related
+items, create orders, fetch an order, and list a customer's orders.
+
+Implemented solution:
+- Commerce is the system of record for product data, price, inventory, and
+  durable orders. Product data includes SKU, names/descriptions, category,
+  price, stock, tags, and status.
+- The seeded demo catalog contains 24 products across ELECTRONICS, APPAREL,
+  HOME, DRINKWARE, BEVERAGES, and BEAUTY.
+- Commerce exposes paginated product listing with category and literal
+  name/tag filtering, and product detail by ID.
+- Discovery exposes semantic search and related-product retrieval.
+- Commerce exposes order placement, order detail by public order number with
+  email scope, and customer order history by email.
+- Stored order lines contain product-name and unit-price snapshots.
+
+Status:
+IMPLEMENTED for the storefront-scale requirements. The scenario mentions
+hundreds of SKUs, but the live seeded catalog has 24 products. Full-catalog
+request reads and exact vector ranking are designed for this POC; performance
+at hundreds of products or production traffic has not been demonstrated.
+
+T-2. SEMANTIC SEARCH AND FALLBACK
+
+Problem/requirement:
+The brief says keyword-only search does not satisfy vague shopper intent.
+Search must use meaning-based retrieval, index product name/description/tags,
+meet the demo-query quality bar, and transparently fall back to keyword search
+if embeddings are unavailable.
+
+Implemented solution:
+- Discovery embeds product name, description, and tags with the local Ollama
+  nomic-embed-text:v1.5 model and stores vectors in PostgreSQL with pgvector.
+- The index is refreshed from Commerce and only a complete matching
+  corpus/model version is activated.
+- Semantic hits are cosine-ranked and filtered by a 0.64 minimum. For
+  searches without explicit category intent, a result must also be within
+  0.04 of the strongest eligible result or share a query term with its
+  indexed product text. Explicit category intent is applied before the
+  result limit.
+- If vector search is unavailable, Discovery uses keyword overlap and returns
+  KEYWORD_FALLBACK. The UI labels this degraded mode rather than presenting it
+  as semantic search.
+- The quality checks cover the brief's wireless, running-gift, and coffee
+  ritual queries, plus category, unsupported-query, and fallback cases.
+
+Status:
+IMPLEMENTED for semantic retrieval and the required outage fallback. The
+optional weighted hybrid merge of vector and keyword scores is NOT
+IMPLEMENTED. Literal keyword comparison in the UI and keyword fallback are
+not a weighted hybrid merge.
+
+T-3. RELATED PRODUCTS: SIMILAR OR COMPLEMENT
+
+Problem/requirement:
+Product detail should help shoppers continue discovery. The brief requires
+at least one of SIMILAR or COMPLEMENT, excludes the source product, asks for
+3-6 results with a short reason, and expects a clickable related-products
+strip.
+
+Implemented solution:
+- Discovery implements SIMILAR recommendations using same-category products
+  and shared-tag overlap. It excludes the source product, de-duplicates
+  results, and includes a reason.
+- The product detail page displays a "You might also like" strip. Selecting
+  a result opens that product's detail page.
+- With four seeded products per category, the normal demo provides three
+  alternatives per source product. The API can return fewer when a category
+  has fewer eligible products.
+- The provider interface keeps a seam for adding another strategy.
+
+Status:
+IMPLEMENTED for the brief's base requirement because SIMILAR is one of the
+two accepted strategies. COMPLEMENT, such as a charger with earbuds or coffee
+filters with a pour-over set, is NOT IMPLEMENTED. The related API currently
+supports SIMILAR only; do not describe the current strip as complementary or
+"frequently bought together."
+
+T-4. PLACE AND VIEW ORDERS
+
+Problem/requirement:
+Order placement must validate lines, quantities, active products and stock;
+compute the subtotal; save the order; decrement inventory atomically; and
+provide order detail and customer history. A short-stock order must return a
+clear conflict without partially committing lines.
+
+Implemented solution:
+- Commerce checks request validity and current product/stock state inside a
+  PostgreSQL transaction.
+- It locks product rows in stable ID order, decrements stock, snapshots item
+  names and prices, and persists the order atomically. Insufficient stock
+  returns HTTP 409 and rolls back the transaction.
+- The client cannot supply authoritative prices; Commerce computes subtotal.
+- Idempotency-Key support replays the original order for the same intent and
+  rejects reuse for a different request.
+- The UI shows the order number and can retrieve one order or list order
+  history using the shopper's email.
+
+Status:
+IMPLEMENTED. Email-scoped lookup is the proof-of-concept access mechanism,
+not verified authentication. The brief permits email/customerId for the
+simple sprint journey; this is not appropriate as public customer-data
+authorization. Payment, tax, shipping, refunds, and cancellation are outside
+the requested base scope or are optional future work.
+
+T-5. SHOPPER STOREFRONT UI
+
+Problem/requirement:
+The brief requires a search box, product list/detail, price and stock, related
+items, simple cart/checkout with email, order confirmation and lookup, plus
+loading and error states.
+
+Implemented solution:
+- Two separately built React 18/Vite apps divide discovery and checkout.
+  A same-origin Node gateway routes between them and the backend APIs.
+- Shoppers can browse and filter categories, search, open product details,
+  add available products to a session cart, edit quantities, and review the
+  current subtotal.
+- Checkout re-fetches current prices and stock from Commerce, places the
+  order, and shows its order number.
+- Order lookup supports a specific order and email-scoped history.
+- Route-level loading, retry, error, and empty-result states are present.
+- The cart is intentionally per-tab sessionStorage and contains product IDs
+  and quantities, not trusted prices or stock.
+
+Status:
+IMPLEMENTED for the required UI floor. Several ceiling items are also
+present: category filters, order history, subtotal display, and empty-state
+copy. Dedicated skeleton-style loaders were not confirmed; the application
+does provide loading states. Persistent cross-device carts and user accounts
+are not part of this POC.
+
+T-6. OPTIONAL SHOPPING-ASSISTANT CHAT
+
+Problem/requirement:
+The brief proposes an optional chat assistant that calls the existing search,
+product, related-item, and order APIs, and requires explicit confirmation
+before placing an order if the feature is built.
+
+Implemented solution:
+No assistant/chat API, chat UI, LLM tool loop, or confirmation flow is
+present. The brief explicitly marks this as optional and says it is not
+required for the base pass.
+
+Status:
+OPTIONAL / NOT IMPLEMENTED. ShopStream is not a RAG agent and does not
+generate product answers through a chat model. This does not block the core
+storefront requirements.
+
+T-7. ADR AND LIVE WALKTHROUGH
+
+Problem/requirement:
+The brief asks for at least four ADR entries covering embedding storage,
+search/fallback, related-product strategy, and order transaction boundaries,
+plus a live end-to-end walkthrough.
+
+Implemented solution:
+- ADR.md contains seven decisions covering transaction ownership,
+embeddings/indexing, search/fallback, SIMILAR recommendations, frontend
+boundaries, POC exclusions, and semantic relevance.
+- README and demo documentation give the shopper walkthrough and startup
+instructions.
+- Playwright acceptance and live-quality scripts exercise semantic search,
+product/related navigation, cart, checkout, order lookup, and degraded
+provider behavior.
+
+Status:
+ADR requirement IMPLEMENTED. The walkthrough is documented and testable.
+However, a generated .webm demo recording was not present in the project
+when inspected, so the brief's actual five-minute video deliverable is NOT
+CONFIRMED. The recording script can create demo/shopstream.webm when run.
+
+OTHER REQUIREMENTS, DELIVERABLES, AND GAPS
+
+1. Setup under five minutes
+
+The brief's scoring rubric asks whether the project runs from the README in
+under five minutes. The recorded cold start on December 9, 2026 took 9 minutes
+54 seconds before application readiness, primarily because images and the
+local model needed downloading. This target was MISSED for the measured cold
+machine. A warm/cached start is not equivalent evidence.
+
+2. Public GitHub repository
+
+The user supplied a public GitHub repository URL, but the last recorded
+push attempt failed with "src refspec main does not match any." The
+repository's complete project contents are therefore NOT CONFIRMED as
+published by the available evidence. The report does not claim the source
+was successfully pushed.
+
+3. Optional and bonus items
+
+- Weighted hybrid score merge (+5): NOT IMPLEMENTED. There is semantic
+  retrieval, a separately labeled outage fallback, and a literal comparison;
+  these are not a combined weighted ranking.
+- Complementary recommendations: NOT IMPLEMENTED; same-category SIMILAR
+  recommendations satisfy the base "at least one strategy" requirement.
+- Shopping-assistant chat (+12): NOT IMPLEMENTED; optional in the brief.
+- UI ceiling features are partly present as listed under T-5.
+- Payments, shipping quotes, tax, registered accounts, and persisted
+  cross-device carts are explicitly out of the brief's sprint scope.
+
+4. Catalog scale and POC boundary
+
+The brief describes a store with hundreds of SKUs, but the current demo seeds
+24 products. Discovery reads the bounded catalog and uses exact vector
+ranking, appropriate to this POC. Load, latency, and ranking at hundreds of
+products have not been established.
+
+5. Scoring arithmetic in the brief
+
+The brief header says "115 pts total." Its six base score-strip categories
+sum to 110 points, and the listed optional bonuses add 25 more points. The
+document therefore has an internal scoring-total inconsistency that should
+be clarified with the evaluator; it is not an application defect.
+
+VERIFICATION EVIDENCE
+
+Recorded checks include:
+- Discovery unit tests and live semantic quality checks passed after the
+  relevance changes.
+- The live quality set checks semantic results across all six catalog
+  categories and verifies an unsupported query returns an empty semantic
+  result rather than an unrelated match.
+- Commerce isolated tests, frontend unit tests, and Playwright acceptance
+  coverage are documented in demo/README.md and the project test plan.
+- These results are evidence for the tested POC cases, not a guarantee of
+  universal semantic relevance or production readiness.
+
+KEY PROJECT REFERENCES
+
+TECHNICAL_DOCUMENTATION.md
+ADR.md
+README.md
+backend/discovery-service/README.md
+backend/commerce-service/README.md
+frontend/acceptance/quality.mjs
+demo/README.md

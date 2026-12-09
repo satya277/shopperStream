@@ -28,6 +28,6 @@ On December 9, the live gateway returned `SEMANTIC` for all three queries. The i
 - Something to drink in: **PRD-023** (double-walled glass tumbler), PRD-024 (insulated travel mug), PRD-025 (ceramic tea cup set), PRD-026 (water bottle); beverages are excluded by category intent.
 - Perfume: **PRD-021**, PRD-020, PRD-019 and PRD-022 (fragrance products).
 
-The independent encoder preflight, PostgreSQL/pgvector integration test and gateway HTTP evaluation agreed on these rankings. `npm run quality` also checked drinkware, beverage and perfume intent, the 0.64 minimum score, and distinct explained recommendations across the catalog categories. A `200` labeled `KEYWORD_FALLBACK` does not count as a semantic pass.
+The independent encoder preflight, PostgreSQL/pgvector integration test and gateway HTTP evaluation agreed on these rankings. `npm run quality` checks representative shopper queries across all six categories, the 0.64 semantic floor, category exclusion, weak-neighbor rejection for unclassified queries, and distinct explained recommendations. A `200` labeled `KEYWORD_FALLBACK` does not count as a semantic pass.
 
 Commerce passed 30 isolated checks, including two buyers racing for the final unit, rollback of multi-line orders, replay after a lost response, snapshot prices, and email-scoped retrieval. Both frontend builds passed their own unit tests (8 Discovery and 12 Checkout).

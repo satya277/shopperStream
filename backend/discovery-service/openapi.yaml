@@ -19,8 +19,10 @@ paths:
       responses:
         '200':
           description: >
-            Ranked by cosine similarity (only scores at or above 0.64 are returned), restricted to
-            any explicit product category in the query, or by lexical overlap if vectors are unavailable.
+            Ranked by cosine similarity (only scores at or above 0.64 are returned). For queries
+            without explicit category intent, a result must also be within 0.04 of the strongest
+            eligible score or share a query term with its product document. Explicit category intent
+            is applied before the result limit. If vectors are unavailable, results use lexical overlap.
             A semantic response may contain no results when
             no catalog item meets the relevance cutoff. Scores are similarity values, not probabilities.
           content:

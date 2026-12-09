@@ -242,6 +242,6 @@ Every defect should include test ID, environment/build, steps, expected vs actua
 ## 12. Known PRD ambiguities to resolve before claiming broader conformance
 
 - The PRD describes an initial six-item catalog, while the demo catalog was expanded to 20; acceptance should validate required products and behavior, not an outdated fixed count.
-- The PRD requires relevant semantic top-three results but defines no quantitative relevance metric or universal minimum score. The current 0.64 cutoff is a documented implementation tuning; future changes should rerun the fixed benchmark set and review false positives/false negatives.
+- The PRD requires relevant semantic top-three results but defines no quantitative relevance metric or universal minimum score. The current 0.64 absolute floor plus the 0.04 relative-score/lexical-support gate are implementation tunings; future changes should rerun the cross-category benchmark set and review false positives/false negatives.
 - The PRD defines no latency, load, browser-support, or formal accessibility targets. This plan records baselines and basic exploratory checks, but formal pass/fail thresholds require product decisions.
 - AI shopping assistant is explicitly optional. If developed, its explicit-confirmation and no-invented-product-data rules become release gates for that feature, not for the base storefront.
